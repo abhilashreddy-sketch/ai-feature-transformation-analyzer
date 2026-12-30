@@ -23,6 +23,7 @@ import {
 import { useTheme } from '../hooks/useTheme';
 import { useDataset } from '../hooks/useDataset';
 import { Badge } from '../components/UI';
+import ErrorBoundary from '../components/ErrorBoundary';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -252,7 +253,9 @@ export default function DashboardLayout() {
 
         {/* Page outlet */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
-          <Outlet />
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>
