@@ -73,6 +73,14 @@ export default function PCAPage() {
 
   const maxK = Math.max(1, dataset?.selected_features?.length || 10);
 
+  const handleComponentChange = (rawVal) => {
+    setNComponents(rawVal);
+    const parsed = Math.max(1, Math.min(Number(rawVal) || 1, maxK));
+    if (dataset && rawVal !== '' && Number.isFinite(Number(rawVal))) {
+      runPCA(parsed, standardize);
+    }
+  };
+
   return (
     <div>
       <PageHeader
@@ -98,7 +106,7 @@ export default function PCAPage() {
               min={1}
               max={maxK}
               value={nComponents}
-              onChange={(e) => setNComponents(e.target.value)}
+              onChange={(e) => handleComponentChange(e.target.value)}
               className="input-field w-20 font-mono-math text-xs"
               aria-label="Number of PCA components"
             />
@@ -130,18 +138,27 @@ export default function PCAPage() {
 
           {/* Scree + Cumulative */}
           <div className="card-surface p-5">
-            <h2 className="text-sm font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
-              Scree Plot & Cumulative Explained Variance
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                Scree Plot & Cumulative Explained Variance
+              </h2>
+              <Badge variant="blue">
+                Retained: PC1–PC{result.selected_components} ({result.retained_variance_pct}%)
+              </Badge>
+            </div>
             <PlotlyChart
               height={340}
               data={[
                 {
                   type: 'bar',
-                  name: 'Individual Variance (%)',
+                  name: `Retained (PC1–PC${result.selected_components})`,
                   x: result.components,
                   y: result.explained_variance_ratio.map((v) => Number((v * 100).toFixed(2))),
-                  marker: { color: '#3b82f6' },
+                  marker: {
+                    color: result.components.map((_, i) =>
+                      i < result.selected_components ? '#3b82f6' : 'rgba(100,116,139,0.32)'
+                    ),
+                  },
                 },
                 {
                   type: 'scatter',
@@ -150,12 +167,46 @@ export default function PCAPage() {
                   x: result.components,
                   y: result.cumulative_variance_ratio.map((v) => Number((v * 100).toFixed(2))),
                   line: { color: '#22c55e', width: 2.5 },
-                  marker: { size: 7, color: '#22c55e' },
+                  marker: {
+                    size: result.components.map((_, i) => (i === result.selected_components - 1 ? 12 : 7)),
+                    color: result.components.map((_, i) =>
+                      i === result.selected_components - 1 ? '#f59e0b' : '#22c55e'
+                    ),
+                    line: { color: '#0f172a', width: 1.5 },
+                  },
                 },
               ]}
               layout={{
-                yaxis: { title: 'Variance Explained (%)', range: [0, 105] },
-                legend: { orientation: 'h', y: 1.12 },
+                yaxis: { title: 'Variance Explained (%)', range: [0, 108] },
+                legend: { orientation: 'h', y: 1.14 },
+                shapes: [
+                  {
+                    type: 'line',
+                    x0: result.selected_components - 0.5,
+                    x1: result.selected_components - 0.5,
+                    y0: 0,
+                    y1: 105,
+                    line: { color: '#f59e0b', width: 2, dash: 'dash' },
+                  },
+                  {
+                    type: 'line',
+                    x0: -0.5,
+                    x1: result.components.length - 0.5,
+                    y0: 95,
+                    y1: 95,
+                    line: { color: 'rgba(148,163,184,0.45)', width: 1, dash: 'dot' },
+                  },
+                ],
+                annotations: [
+                  {
+                    x: result.selected_components - 0.5,
+                    y: 103,
+                    text: `k=${result.selected_components} (${result.retained_variance_pct}%)`,
+                    showarrow: false,
+                    font: { color: '#f59e0b', size: 11 },
+                    xanchor: result.selected_components > result.components.length / 2 ? 'right' : 'left',
+                  },
+                ],
               }}
             />
           </div>
@@ -187,10 +238,15 @@ export default function PCAPage() {
             </div>
 
             <div className="card-surface p-5">
-              <h2 className="text-sm font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
-                3D PCA Projection
-              </h2>
-              {result.scatter_3d.has_3d ? (
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  3D PCA Projection
+                </h2>
+                <Badge variant={result.selected_components >= 3 && result.scatter_3d.has_3d ? 'success' : 'default'}>
+                  {result.selected_components >= 3 ? 'Active (PC1–PC3)' : `k = ${result.selected_components} (< 3)`}
+                </Badge>
+              </div>
+              {result.scatter_3d.has_3d && result.selected_components >= 3 ? (
                 <PlotlyChart
                   height={360}
                   data={buildScatterTraces('3d')}
@@ -205,8 +261,8 @@ export default function PCAPage() {
                   }}
                 />
               ) : (
-                <div className="h-[360px] flex items-center justify-center text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Select at least 3 numeric features to enable 3D PCA visualization.
+                <div className="h-[360px] flex items-center justify-center text-xs text-center px-6" style={{ color: 'var(--text-muted)' }}>
+                  Set PCA components to <strong>3 or higher</strong> (with at least 3 numeric features) to display the 3D PCA projection.
                 </div>
               )}
             </div>

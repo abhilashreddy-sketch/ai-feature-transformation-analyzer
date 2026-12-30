@@ -42,9 +42,12 @@ export default function LinearEnginePage() {
   };
 
   useEffect(() => {
-    runCalculation();
+    const timer = setTimeout(() => {
+      runCalculation(matrix, vecU, vecV, scalar);
+    }, 180);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [matrix, vecU, vecV, scalar]);
 
   const updateCell = (r, c, value) => {
     const num = value === '' || value === '-' ? 0 : Number(value);
